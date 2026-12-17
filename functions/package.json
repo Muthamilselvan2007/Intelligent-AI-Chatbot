@@ -1,0 +1,20 @@
+{
+  "name": "intelligent-ai-chatbot-functions",
+  "description": "Firebase Cloud Functions for Intelligent AI Assistant",
+  "main": "index.js",
+  "engines": {
+    "node": "20"
+  },
+  "scripts": {
+    "serve": "firebase emulators:start --only functions",
+    "shell": "firebase functions:shell",
+    "deploy": "firebase deploy --only functions",
+    "test": "node --test utils/validation.node.js"
+  },
+  "dependencies": {
+    "@google/genai": "^3.8.0",
+    "firebase-admin": "^13.0.1",
+    "firebase-functions": "^6.3.0"
+  },
+  "private": true
+}

@@ -1,0 +1,85 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function owns(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function ownsConversation(conversationId) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/conversations/$(conversationId))
+        && get(/databases/$(database)/documents/conversations/$(conversationId)).data.userId == request.auth.uid;
+    }
+
+    match /users/{uid} {
+      allow read: if owns(uid);
+      allow create: if owns(uid)
+        && request.resource.data.keys().hasOnly(['userId', 'fullName', 'email', 'createdAt', 'lastLogin'])
+        && request.resource.data.userId == uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.fullName is string
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.lastLogin == request.time;
+      allow update: if owns(uid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fullName', 'lastLogin'])
+        && request.resource.data.userId == uid
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.fullName is string
+        && request.resource.data.fullName.size() >= 2
+        && request.resource.data.fullName.size() <= 80
+        && request.resource.data.lastLogin == request.time;
+      allow delete: if false;
+    }
+
+    match /conversations/{conversationId} {
+      allow read: if owns(resource.data.userId);
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['conversationId', 'userId', 'title', 'createdAt', 'updatedAt'])
+        && request.resource.data.conversationId == conversationId
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 1
+        && request.resource.data.title.size() <= 120
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if owns(resource.data.userId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'updatedAt'])
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 1
+        && request.resource.data.title.size() <= 120
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if owns(resource.data.userId);
+    }
+
+    match /messages/{messageId} {
+      allow read: if owns(resource.data.userId)
+        && ownsConversation(resource.data.conversationId);
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['messageId', 'conversationId', 'userId', 'role', 'message', 'timestamp'])
+        && request.resource.data.messageId == messageId
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.role == 'user'
+        && request.resource.data.message is string
+        && request.resource.data.message.size() >= 1
+        && request.resource.data.message.size() <= 16000
+        && request.resource.data.timestamp == request.time
+        && ownsConversation(request.resource.data.conversationId);
+      allow delete: if owns(resource.data.userId)
+        && ownsConversation(resource.data.conversationId);
+      allow update: if false;
+    }
+
+    match /rateLimits/{uid} {
+      allow read, write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
