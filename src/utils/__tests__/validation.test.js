@@ -4,6 +4,7 @@ import {
   validateEmail,
   validateFullName,
   validatePassword,
+  mapAuthErrorMessage,
 } from '../validation';
 
 describe('chatbot input validation', () => {
@@ -22,5 +23,14 @@ describe('chatbot input validation', () => {
     expect(validateFullName('Alex Doe')).toBe('');
     expect(buildConversationTitle('  Explain   this idea  ')).toBe('Explain this idea');
     expect(buildConversationTitle('x'.repeat(60))).toHaveLength(48);
+  });
+
+  it('explains how to correct an invalid Firebase web API key', () => {
+    const message = mapAuthErrorMessage({
+      code: 'auth/api-key-not-valid-please-pass-a-valid-api-key',
+    });
+    expect(message).toContain('Firebase Console');
+    expect(message).toContain('VITE_FIREBASE_API_KEY');
+    expect(message).toContain('restart Vite');
   });
 });

@@ -43,6 +43,10 @@ Set-Location ..
 
    Enter the key at the secure prompt. Do not put AI API keys in `.env`, `VITE_*` variables, source files, or client requests.
 
+### Troubleshooting Firebase sign-in
+
+If sign-in reports `auth/api-key-not-valid-please-pass-a-valid-api-key`, copy the Web App's `apiKey` from **Firebase Console → Project settings → Your apps** into `VITE_FIREBASE_API_KEY` in `.env`. Copy the complete Firebase config from that same Web App so the API key, project ID, and auth domain match. If the API key has API or HTTP-referrer restrictions, allow Firebase Authentication (Identity Toolkit) and your local origin (for example, `http://localhost:5173`). Restart the Vite server after editing `.env` so the new values are loaded.
+
 ## 3. Deploy rules, indexes, and backend
 
 ```powershell

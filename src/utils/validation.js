@@ -39,6 +39,8 @@ export function buildConversationTitle(prompt) {
 export function mapAuthErrorMessage(error) {
   const code = error?.code || '';
   switch (code) {
+    case 'auth/api-key-not-valid-please-pass-a-valid-api-key':
+      return 'Firebase rejected the Web App API key. Copy the apiKey from Firebase Console → Project settings → Your apps into VITE_FIREBASE_API_KEY in .env. Make sure every VITE_FIREBASE_* value belongs to the same Firebase project, then restart Vite. If the API key is restricted, allow localhost:5173 and the Firebase Authentication (Identity Toolkit) API.';
     case 'auth/invalid-email':
       return 'Please enter a valid email address.';
     case 'auth/user-disabled':
