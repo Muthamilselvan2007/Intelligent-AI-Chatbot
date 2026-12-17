@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowRight, Bot, Eye, EyeOff, KeyRound, Mail, Sparkles, UserRound } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 import {
   loginWithEmail,
   loginWithGoogle,
@@ -18,6 +19,7 @@ import {
 export default function AuthPage() {
   const location = useLocation();
   const navigate = useNavigate();
+  const { authError, clearAuthError } = useAuth();
   const isRegister = location.pathname === '/register';
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -33,6 +35,7 @@ export default function AuthPage() {
     event.preventDefault();
     setError('');
     setNotice('');
+    clearAuthError();
 
     const emailError = validateEmail(email);
     if (emailError) return setError(emailError);
@@ -79,9 +82,12 @@ export default function AuthPage() {
     setBusy(true);
     setError('');
     setNotice('');
+    clearAuthError();
     try {
-      await loginWithGoogle();
-      navigate('/', { replace: true });
+      const signedInUser = await loginWithGoogle();
+      if (signedInUser) {
+        navigate('/', { replace: true });
+      }
     } catch (authError) {
       setError(mapAuthErrorMessage(authError));
     } finally {
@@ -130,7 +136,7 @@ export default function AuthPage() {
               <span>Firebase is not configured. Add your web app values to <code>.env</code> to enable account access.</span>
             </div>
           )}
-          {error && <div className="alert alert-error" role="alert">{error}</div>}
+          {(error || authError) && <div className="alert alert-error" role="alert">{error || authError}</div>}
           {notice && <div className="alert alert-success" role="status">{notice}</div>}
 
           <form onSubmit={submit} className="auth-form">

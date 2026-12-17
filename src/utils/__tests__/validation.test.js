@@ -33,4 +33,10 @@ describe('chatbot input validation', () => {
     expect(message).toContain('VITE_FIREBASE_API_KEY');
     expect(message).toContain('restart Vite');
   });
+
+  it('explains that Google sign-in falls back to redirect when blocked', () => {
+    const message = mapAuthErrorMessage({ code: 'auth/popup-blocked' });
+    expect(message).toContain('redirect fallback');
+    expect(message).toContain('Allow sign-in popups and redirects');
+  });
 });

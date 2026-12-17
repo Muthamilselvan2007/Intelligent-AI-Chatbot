@@ -58,7 +58,11 @@ export function mapAuthErrorMessage(error) {
     case 'auth/popup-closed-by-user':
       return 'Google sign-in was cancelled before completion.';
     case 'auth/popup-blocked':
-      return 'Pop-up was blocked by your browser. Please allow pop-ups and try again.';
+      return 'Your browser blocked the Google sign-in popup and redirect fallback. Allow sign-in popups and redirects for this site, then try again.';
+    case 'auth/operation-not-allowed':
+      return 'This sign-in method is disabled. Enable Email/Password or Google in Firebase Console → Authentication → Sign-in method.';
+    case 'auth/operation-not-supported-in-this-environment':
+      return 'Google sign-in is unavailable in this browser context. Open the app on localhost or its authorized HTTPS domain.';
     case 'auth/unauthorized-domain':
       return 'This domain is not authorized for Google Sign-In in Firebase Console.';
     case 'auth/network-request-failed':

@@ -1,14 +1,19 @@
 import {
   createUserWithEmailAndPassword,
   GoogleAuthProvider,
+  getRedirectResult,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
   updateProfile,
 } from 'firebase/auth';
 import { auth } from './firebase';
 import { upsertUserProfile } from './firestore';
+
+let authRequestInFlight = false;
+let redirectResultPromise;
 
 function ensureAuth() {
   if (!auth) {
@@ -17,43 +22,87 @@ function ensureAuth() {
   return auth;
 }
 
-export async function registerWithEmail({ fullName, email, password }) {
-  const firebaseAuth = ensureAuth();
-  const trimmedName = fullName.trim();
-  const trimmedEmail = email.trim();
+async function runAuthRequest(operation) {
+  if (authRequestInFlight) {
+    throw new Error('An authentication request is already in progress. Please wait and try again.');
+  }
 
-  const credential = await createUserWithEmailAndPassword(firebaseAuth, trimmedEmail, password);
-  await updateProfile(credential.user, { displayName: trimmedName });
-  await upsertUserProfile(credential.user, { fullName: trimmedName, isNewUser: true });
-
-  return credential.user;
+  authRequestInFlight = true;
+  try {
+    return await operation();
+  } finally {
+    authRequestInFlight = false;
+  }
 }
 
-export async function loginWithEmail({ email, password }) {
-  const firebaseAuth = ensureAuth();
-  const credential = await signInWithEmailAndPassword(firebaseAuth, email.trim(), password);
-  await upsertUserProfile(credential.user, { isNewUser: false });
-  return credential.user;
+export function registerWithEmail({ fullName, email, password }) {
+  return runAuthRequest(async () => {
+    const firebaseAuth = ensureAuth();
+    const trimmedName = fullName.trim();
+    const trimmedEmail = email.trim();
+
+    const credential = await createUserWithEmailAndPassword(firebaseAuth, trimmedEmail, password);
+    await updateProfile(credential.user, { displayName: trimmedName });
+    await upsertUserProfile(credential.user, { fullName: trimmedName, isNewUser: true });
+
+    return credential.user;
+  });
 }
 
-export async function loginWithGoogle() {
-  const firebaseAuth = ensureAuth();
-  const provider = new GoogleAuthProvider();
-  provider.setCustomParameters({ prompt: 'select_account' });
-
-  const result = await signInWithPopup(firebaseAuth, provider);
-  await upsertUserProfile(result.user, { isNewUser: false });
-  return result.user;
+export function loginWithEmail({ email, password }) {
+  return runAuthRequest(async () => {
+    const firebaseAuth = ensureAuth();
+    const credential = await signInWithEmailAndPassword(firebaseAuth, email.trim(), password);
+    await upsertUserProfile(credential.user, { isNewUser: false });
+    return credential.user;
+  });
 }
 
-export async function requestPasswordReset(email) {
-  const firebaseAuth = ensureAuth();
-  await sendPasswordResetEmail(firebaseAuth, email.trim());
+export function loginWithGoogle() {
+  return runAuthRequest(async () => {
+    const firebaseAuth = ensureAuth();
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+
+    try {
+      const result = await signInWithPopup(firebaseAuth, provider);
+      await upsertUserProfile(result.user, { isNewUser: false });
+      return result.user;
+    } catch (error) {
+      if (error?.code !== 'auth/popup-blocked') {
+        throw error;
+      }
+
+      await signInWithRedirect(firebaseAuth, provider);
+      return null;
+    }
+  });
 }
 
-export async function logoutUser() {
-  const firebaseAuth = ensureAuth();
-  await signOut(firebaseAuth);
+export function completeGoogleRedirect() {
+  if (!redirectResultPromise) {
+    const firebaseAuth = ensureAuth();
+    redirectResultPromise = getRedirectResult(firebaseAuth).then(async (result) => {
+      if (!result) return null;
+      await upsertUserProfile(result.user, { isNewUser: false });
+      return result.user;
+    });
+  }
+  return redirectResultPromise;
+}
+
+export function requestPasswordReset(email) {
+  return runAuthRequest(async () => {
+    const firebaseAuth = ensureAuth();
+    await sendPasswordResetEmail(firebaseAuth, email.trim());
+  });
+}
+
+export function logoutUser() {
+  return runAuthRequest(async () => {
+    const firebaseAuth = ensureAuth();
+    await signOut(firebaseAuth);
+  });
 }
 
 export async function updateProfileName(user, fullName) {
