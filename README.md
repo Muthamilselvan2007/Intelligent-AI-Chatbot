@@ -1,4 +1,4 @@
-# Intelligent AI Assistant
+# Intelligent-AI-Chatbot — Intelligent AI Assistant
 
 A responsive AI chat application built with React, Vite, Firebase Authentication, Cloud Firestore, and Firebase Cloud Functions. User messages and assistant replies are saved to each user's Firestore history. AI provider credentials stay in Functions Secret Manager and are never sent to the browser.
 
