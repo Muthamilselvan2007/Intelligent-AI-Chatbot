@@ -6,7 +6,7 @@ export default defineConfig({
   plugins: [react()],
   server: {
     allowedHosts: [
-      'sb-70ef1im5770.vercel.run'
+      '.vercel.run'
     ]
   }
 })
