@@ -4,7 +4,7 @@ A responsive AI chat application built with React, Vite, Firebase Authentication
 
 ## Requirements
 
-- Node.js 20 or later
+- Node.js 22
 - A Firebase project with the Authentication, Cloud Firestore, and Cloud Functions services enabled
 - An API key from Gemini or an OpenAI-compatible provider
 

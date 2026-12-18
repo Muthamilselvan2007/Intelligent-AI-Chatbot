@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const { validateChatRequest } = require('./validation');
+const { mapProviderError } = require('./providerError');
 const {
   buildGeminiContents,
   extractInteractionText,
@@ -54,4 +55,17 @@ test('extracts text from Gemini Developer API candidates', () => {
     }),
     'The answer is 4.'
   );
+});
+
+test('maps OpenAI-compatible provider errors to provider-specific messages', () => {
+  const result = mapProviderError({ status: 401 }, 'openai');
+  assert.equal(result.code, 'failed-precondition');
+  assert.match(result.message, /OpenAI-compatible provider rejected the API key/);
+  assert.doesNotMatch(result.message, /Gemini/);
+});
+
+test('preserves the Gemini quota message for rate-limit errors', () => {
+  const result = mapProviderError({ status: 429 }, 'gemini');
+  assert.equal(result.code, 'resource-exhausted');
+  assert.match(result.message, /Gemini free-tier quota/);
 });

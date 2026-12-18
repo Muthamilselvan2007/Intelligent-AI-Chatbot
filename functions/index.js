@@ -5,6 +5,7 @@ const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 
 const { validateChatRequest } = require('./utils/validation');
 const { checkAndConsumeRateLimit } = require('./utils/rateLimiter');
+const { mapProviderError } = require('./utils/providerError');
 const { generateAiReply } = require('./providers');
 
 if (getApps().length === 0) {
@@ -145,35 +146,8 @@ exports.generateChatResponse = onCall(
       });
     } catch (error) {
       console.error('AI provider error:', error);
-      const status = Number(error?.status || error?.response?.status);
-      const providerCode = String(error?.code || '').toUpperCase();
-      if (status === 429 || providerCode.includes('RESOURCE_EXHAUSTED')) {
-        throw new HttpsError(
-          'resource-exhausted',
-          'The Gemini free-tier quota is currently exhausted. Please wait and try again, or check your Google AI Studio usage limits.'
-        );
-      }
-      if (
-        status === 401 ||
-        status === 403 ||
-        providerCode.includes('UNAUTHENTICATED') ||
-        providerCode.includes('PERMISSION_DENIED')
-      ) {
-        throw new HttpsError(
-          'failed-precondition',
-          'Gemini rejected the API key. Check that GEMINI_API_KEY is valid and enabled for the Gemini Developer API.'
-        );
-      }
-      if (status === 400 || status === 404 || providerCode.includes('INVALID_ARGUMENT')) {
-        throw new HttpsError(
-          'failed-precondition',
-          'Gemini rejected the request. Check that AI_MODEL names a model available to your API key.'
-        );
-      }
-      throw new HttpsError(
-        'unavailable',
-        'Gemini could not complete the request. Check the Firebase Functions logs for details, then try again.'
-      );
+      const { code, message } = mapProviderError(error, provider);
+      throw new HttpsError(code, message);
     }
 
     // Persist assistant reply directly to Firestore so history stays consistent
