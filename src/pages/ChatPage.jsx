@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Bot, Check, Copy, Menu, RefreshCw, Send, Sparkles, UserRound } from 'lucide-react';
 import ChatSidebar from '../components/ChatSidebar';
-import MessageContent from '../components/MessageContent';
 import SettingsModal from '../components/SettingsModal';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -15,6 +14,8 @@ import {
 import { requestAiResponse } from '../services/aiService';
 import { logoutUser } from '../services/auth';
 import { buildConversationTitle } from '../utils/validation';
+
+const MessageContent = lazy(() => import('../components/MessageContent'));
 
 const suggestions = [
   { title: 'Help me understand', prompt: 'Explain a complex idea in simple terms.' },
@@ -214,7 +215,11 @@ export default function ChatPage() {
                     <div className={`message-avatar ${isAssistant ? 'assistant-avatar' : 'user-avatar'}`}>{isAssistant ? <Bot size={18} /> : initials(user.displayName || 'You')}</div>
                     <div className="message-body">
                       <div className="message-byline">{isAssistant ? 'Intelligent AI' : 'You'}{isAssistant && <span className="ai-badge"><Sparkles size={11} /> Assistant</span>}</div>
-                      {isAssistant ? <MessageContent content={message.message} /> : <p className="user-message-text">{message.message}</p>}
+                      {isAssistant ? (
+                        <Suspense fallback={<div className="markdown-content">Loading response…</div>}>
+                          <MessageContent content={message.message} />
+                        </Suspense>
+                      ) : <p className="user-message-text">{message.message}</p>}
                       {isAssistant && (
                         <div className="message-actions">
                           <button onClick={() => copyAnswer(message)} aria-label="Copy response">{copiedId === message.id ? <Check size={14} /> : <Copy size={14} />}{copiedId === message.id ? 'Copied' : 'Copy'}</button>

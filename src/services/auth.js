@@ -10,7 +10,11 @@ import {
   updateProfile,
 } from 'firebase/auth';
 import { auth } from './firebase';
-import { upsertUserProfile } from './firestore';
+
+async function upsertUserProfile(...args) {
+  const firestore = await import('./firestore');
+  return firestore.upsertUserProfile(...args);
+}
 
 let authRequestInFlight = false;
 let redirectResultPromise;
