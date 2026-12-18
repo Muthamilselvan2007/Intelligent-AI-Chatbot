@@ -14,6 +14,7 @@ if (getApps().length === 0) {
 const db = getFirestore();
 
 const aiApiKeySecret = defineSecret('AI_API_KEY');
+const geminiApiKeySecret = defineSecret('GEMINI_API_KEY');
 const aiProviderParam = defineString('AI_PROVIDER', { default: 'gemini' });
 const aiModelParam = defineString('AI_MODEL', { default: '' });
 const openaiBaseUrlParam = defineString('OPENAI_BASE_URL', { default: 'https://api.openai.com/v1' });
@@ -38,7 +39,7 @@ exports.generateChatResponse = onCall(
     region: 'us-central1',
     timeoutSeconds: 60,
     memory: '256MiB',
-    secrets: [aiApiKeySecret],
+    secrets: [aiApiKeySecret, geminiApiKeySecret],
   },
   async (request) => {
     const uid = request.auth?.uid;
@@ -111,7 +112,10 @@ exports.generateChatResponse = onCall(
 
     const provider = process.env.AI_PROVIDER || aiProviderParam.value() || 'gemini';
     const model = process.env.AI_MODEL || aiModelParam.value() || '';
-    const aiApiKey = aiApiKeySecret.value();
+    const aiApiKey =
+      provider === 'gemini'
+        ? geminiApiKeySecret.value() || aiApiKeySecret.value()
+        : aiApiKeySecret.value();
     const openaiBaseUrl = process.env.OPENAI_BASE_URL || openaiBaseUrlParam.value();
 
     if (provider !== 'gemini' && provider !== 'openai') {
@@ -121,9 +125,10 @@ exports.generateChatResponse = onCall(
       );
     }
     if (!aiApiKey) {
+      const secretName = provider === 'gemini' ? 'GEMINI_API_KEY' : 'AI_API_KEY';
       throw new HttpsError(
         'failed-precondition',
-        'AI_API_KEY secret is not configured in Firebase Functions.'
+        `${secretName} secret is not configured in Firebase Functions.`
       );
     }
 
@@ -140,22 +145,34 @@ exports.generateChatResponse = onCall(
       });
     } catch (error) {
       console.error('AI provider error:', error);
-      const status = error?.status || error?.code;
-      if (status === 429) {
+      const status = Number(error?.status || error?.response?.status);
+      const providerCode = String(error?.code || '').toUpperCase();
+      if (status === 429 || providerCode.includes('RESOURCE_EXHAUSTED')) {
         throw new HttpsError(
           'resource-exhausted',
-          'The AI service is currently busy. Please try again in a few seconds.'
+          'The Gemini free-tier quota is currently exhausted. Please wait and try again, or check your Google AI Studio usage limits.'
         );
       }
-      if (status === 401 || status === 403) {
+      if (
+        status === 401 ||
+        status === 403 ||
+        providerCode.includes('UNAUTHENTICATED') ||
+        providerCode.includes('PERMISSION_DENIED')
+      ) {
         throw new HttpsError(
           'failed-precondition',
-          'AI provider authentication failed. Please check the configured API secret.'
+          'Gemini rejected the API key. Check that GEMINI_API_KEY is valid and enabled for the Gemini Developer API.'
+        );
+      }
+      if (status === 400 || status === 404 || providerCode.includes('INVALID_ARGUMENT')) {
+        throw new HttpsError(
+          'failed-precondition',
+          'Gemini rejected the request. Check that AI_MODEL names a model available to your API key.'
         );
       }
       throw new HttpsError(
         'unavailable',
-        'The AI service is temporarily unavailable. Please try again shortly.'
+        'Gemini could not complete the request. Check the Firebase Functions logs for details, then try again.'
       );
     }
 

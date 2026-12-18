@@ -38,10 +38,16 @@ Set-Location ..
 7. Store the selected provider's API key as a Firebase secret. From this directory, run:
 
    ```powershell
+   # Gemini (Google AI Studio free API tier)
+   npx firebase-tools functions:secrets:set GEMINI_API_KEY
+
+   # OpenAI-compatible provider
    npx firebase-tools functions:secrets:set AI_API_KEY
    ```
 
-   Enter the key at the secure prompt. Do not put AI API keys in `.env`, `VITE_*` variables, source files, or client requests.
+   Create a Gemini API key at Google AI Studio (`https://aistudio.google.com/apikey`) and enter it for `GEMINI_API_KEY`. Gemini limits and availability depend on Google's free-tier quota. For backward compatibility, Gemini can also use `AI_API_KEY` if `GEMINI_API_KEY` is not set.
+
+   Do not put AI API keys in `.env`, `VITE_*` variables, source files, or client requests.
 
 ### Troubleshooting Firebase sign-in
 
@@ -73,7 +79,7 @@ To use the Firebase emulators:
    npx firebase-tools emulators:start
    ```
 
-3. For local AI calls, create `functions/.secret.local` with `AI_API_KEY=your_provider_key`. Keep this file private; it is ignored by Git. Set `AI_PROVIDER` in `functions/.env` as above.
+3. For local AI calls, create `functions/.secret.local` with `GEMINI_API_KEY=your_gemini_key` for Gemini, or `AI_API_KEY=your_openai_compatible_key` for OpenAI. Gemini can also use `AI_API_KEY` for backward compatibility. Keep this file private; it is ignored by Git. Set `AI_PROVIDER` in `functions/.env` as above.
 4. Create an account in the local Auth emulator. The app will not allow chat access until Firebase Authentication provides a signed-in user.
 
 ## 5. Verify and host

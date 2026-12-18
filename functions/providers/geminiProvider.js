@@ -6,6 +6,9 @@ function extractInteractionText(interaction) {
   if (typeof interaction?.output_text === 'string' && interaction.output_text.trim()) {
     return interaction.output_text.trim();
   }
+  if (typeof interaction?.text === 'string' && interaction.text.trim()) {
+    return interaction.text.trim();
+  }
 
   const steps = Array.isArray(interaction?.steps) ? interaction.steps : [];
   const texts = [];
@@ -17,11 +20,35 @@ function extractInteractionText(interaction) {
       }
     }
   }
+  if (texts.length === 0) {
+    const parts = interaction?.candidates?.[0]?.content?.parts;
+    if (Array.isArray(parts)) {
+      for (const part of parts) {
+        if (typeof part?.text === 'string') texts.push(part.text);
+      }
+    }
+  }
   return texts.join('').trim();
 }
 
 /**
- * Generates a conversational reply using the official @google/genai Interactions API.
+ * Builds a Gemini Developer API conversation with the recent chat history.
+ */
+function buildGeminiContents(history = [], prompt) {
+  return [
+    ...history.map((item) => ({
+      role: item.role === 'assistant' ? 'model' : 'user',
+      parts: [{ text: String(item.message || '') }],
+    })),
+    {
+      role: 'user',
+      parts: [{ text: prompt }],
+    },
+  ];
+}
+
+/**
+ * Generates a conversational reply using the Gemini Developer API.
  */
 async function generateGeminiResponse({
   apiKey,
@@ -37,38 +64,36 @@ async function generateGeminiResponse({
   const resolvedModel = model || DEFAULT_GEMINI_MODEL;
   const client = new GoogleGenAI({ apiKey });
 
-  const steps = [
-    ...history.map((item) => ({
-      type: item.role === 'assistant' ? 'model_output' : 'user_input',
-      content: [{ type: 'text', text: String(item.message || '') }],
-    })),
-    {
-      type: 'user_input',
-      content: [{ type: 'text', text: prompt }],
-    },
-  ];
-
-  const interaction = await client.interactions.create({
+  const response = await client.models.generateContent({
     model: resolvedModel,
-    system_instruction: systemInstruction,
-    input: steps.length === 1 ? prompt : steps,
-    store: false,
+    contents: buildGeminiContents(history, prompt),
+    config: {
+      systemInstruction,
+    },
   });
 
-  const text = extractInteractionText(interaction);
-  if (!text) {
+  const text =
+    typeof response?.text === 'function'
+      ? response.text()
+      : typeof response?.text === 'string'
+        ? response.text
+        : extractInteractionText(response);
+  const normalizedText = typeof text === 'string' ? text.trim() : '';
+  if (!normalizedText) {
     throw new Error('Gemini returned an empty response.');
   }
 
   return {
-    text,
+    text: normalizedText,
     model: resolvedModel,
     provider: 'gemini',
-    usage: interaction.usage || null,
+    usage: response.usageMetadata || null,
   };
 }
 
 module.exports = {
   DEFAULT_GEMINI_MODEL,
+  buildGeminiContents,
+  extractInteractionText,
   generateGeminiResponse,
 };

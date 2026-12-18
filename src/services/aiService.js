@@ -18,10 +18,13 @@ function mapAiErrorMessage(error) {
     return serverMsg || 'Your message could not be processed. Please check your input.';
   }
   if (code.includes('failed-precondition')) {
-    return 'The AI service is not configured yet. Please ensure the AI API secret is set in Firebase Functions.';
+    return serverMsg || 'The AI service is not configured yet. Check the Firebase Functions API secret and model configuration.';
   }
-  if (code.includes('deadline-exceeded') || code.includes('unavailable')) {
-    return 'The AI service is temporarily unavailable. Please try again in a few moments.';
+  if (code.includes('deadline-exceeded')) {
+    return 'The AI request timed out. Please try again; if it keeps happening, check the Firebase Functions logs.';
+  }
+  if (code.includes('unavailable')) {
+    return serverMsg || 'The AI service is temporarily unavailable. Please try again in a few moments.';
   }
 
   return serverMsg || 'Something went wrong while contacting the AI assistant. Please try again.';
